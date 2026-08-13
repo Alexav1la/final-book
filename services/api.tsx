@@ -1,13 +1,13 @@
-import axios, { AxiosInstance, AxiosRequestConfig } from 'axios';
+import axios, { AxiosInstance, AxiosRequestConfig, create } from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const BASE_URL = 'http://'; // Cambia por la URL que tines de la base de datos 
+const BASE_URL = 'http://192.168.1.21:3000';
 
 class ApiClient {
   private client: AxiosInstance;
 
   constructor() {
-    this.client = axios.create({
+    this.client = create({
       baseURL: BASE_URL,
       timeout: 10000,
       headers: {
@@ -27,7 +27,7 @@ class ApiClient {
       (error) => Promise.reject(error)
     );
 
-    // Interceptor para tener un manejador  de errores
+    // Interceptor para tener un manejador de errores
     this.client.interceptors.response.use(
       (response) => response,
       async (error) => {
@@ -53,9 +53,9 @@ class ApiClient {
         refreshToken,
       });
 
-      await AsyncStorage.setItem('access_token', response.data.accessToken);
+      await AsyncStorage.setItem('access_token', response.data.tokens.accessToken);
       return true;
-    } catch (error) {
+    } catch {
       await AsyncStorage.multiRemove(['access_token', 'refresh_token']);
       return false;
     }
@@ -78,25 +78,39 @@ class ApiClient {
     return this.client.delete<T>(url, config);
   }
 
-  // cargar  imágenes
+  // cargar imágenes
   async uploadImage(uri: string, folder: string = 'books') {
     const formData = new FormData();
-    const filename = uri.split('/').pop();
-    const match = /\.(\w+)$/.exec(filename || '');
-    const type = match ? `image/${match[1]}` : 'image/jpeg';
+    // If running in a browser (Expo web), fetch the file as blob and append a File
+    const isWeb = typeof window !== 'undefined' && (window as any).document;
+    let filename = uri.split('/').pop() || 'image.jpg';
 
-    formData.append('image', {
-      uri,
-      name: filename,
-      type,
-    } as any);
+    if (isWeb) {
+      try {
+        const response = await fetch(uri);
+        const blob = await response.blob();
+        // try to infer extension/type
+        const type = blob.type || 'image/jpeg';
+        const ext = type.split('/')[1] || 'jpg';
+        if (!filename.includes('.')) filename = `upload.${ext}`;
+        const file = new File([blob], filename, { type });
+        formData.append('image', file as any);
+      } catch (err) {
+        // fallback to sending uri object (native)
+        const match = /\.(\w+)$/.exec(filename);
+        const type = match ? `image/${match[1]}` : 'image/jpeg';
+        formData.append('image', { uri, name: filename, type } as any);
+      }
+    } else {
+      const match = /\.(\w+)$/.exec(filename);
+      const type = match ? `image/${match[1]}` : 'image/jpeg';
+      formData.append('image', { uri, name: filename, type } as any);
+    }
+
     formData.append('folder', folder);
 
-    return this.post<{ url: string }>('/upload', formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
-    });
+    // Let axios set the Content-Type with proper boundary
+    return this.post<{ url: string }>('/upload', formData);
   }
 }
 

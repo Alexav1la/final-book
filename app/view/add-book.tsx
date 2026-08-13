@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Image, Alert, Modal, TextInput } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Image, Alert, Modal, TextInput, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { Link, useRouter} from 'expo-router';
+import { Link, Href, useRouter } from 'expo-router';
 import { useApi } from '@/Hook/Useapi';
 import { bookService } from '@/services/bookService';
 
@@ -9,40 +9,50 @@ export default function AddBookScreen() {
   const [image, setImage] = useState<string | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
   const [titulo, setTitulo] = useState('');
+  const [author, setAuthor] = useState('');
+  const [description, setDescription] = useState('');
+  const [genre, setGenre] = useState('');
+  const [editorial, setEditorial] = useState('');
+  const [language, setLanguage] = useState('Español');
+  const [publicationDate, setPublicationDate] = useState('');
   const [rating, setRating] = useState(0);
-const router = useRouter();
+  const router = useRouter();
   const uploadImageMutation = useApi(bookService.uploadBookCover);
   const createBookMutation = useApi(bookService.createBook, {
     onSuccess: () => {
-      router.back(); // Volver atrás
-      // Mostrar mensaje de éxito
+      router.replace('/view' as Href);
+      Alert.alert('Libro agregado', 'El libro se agregó correctamente.');
     },
   });
 
   const handleAgregar = async () => {
+    if (!titulo.trim() || !author.trim() || !description.trim() || !genre.trim()) {
+      Alert.alert('Faltan datos', 'Completa título, autor, descripción y género.');
+      return;
+    }
+
     try {
       let coverUrl = '';
-      
-      // Subir imagen si existe
+
       if (image) {
         const uploadResult = await uploadImageMutation.execute(image);
         coverUrl = uploadResult;
       }
 
-      // Crear el libro
       await createBookMutation.execute({
-        title: titulo,
-        author: 'Autor', // Agregar input para autor
-        description: 'Descripción', // Agregar input para descripción
+        title: titulo.trim(),
+        author: author.trim(),
+        description: description.trim(),
         coverUrl,
         rating,
-        genre: 'Género', // Agregar input para género
-        language: 'Español',
-        publicationDate: new Date().toISOString().split('T')[0],
+        genre: genre.trim(),
+        language: language.trim() || 'Español',
+        publicationDate:
+          publicationDate.trim() || new Date().toISOString().split('T')[0],
       });
-
     } catch (error) {
       console.error('Error al agregar libro:', error);
+      Alert.alert('Error', 'No se pudo agregar el libro. Revisa los datos.');
     }
   };
 
@@ -100,7 +110,15 @@ const router = useRouter();
   };
 
   return (
-    <View style={styles.container}>
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
       <View style={styles.header}>
         <Image 
           source={require('@/assets/images/Logo.png')} 
@@ -127,42 +145,90 @@ const router = useRouter();
 
         <View style={styles.infoRow}>
           <Text style={styles.label}>Título del libro</Text>
-          <View style={styles.ratingContainer}>
-            <TextInput style={styles.label}>Puntuación</TextInput>
-            <View style={styles.stars}>
-              {[1, 2, 3, 4, 5].map((star) => (
-                <TouchableOpacity 
-                  key={star}
-                  onPress={() => setRating(star)}
-                >
-                  <Text style={styles.star}>
-                    {star <= rating ? '★' : '☆'}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
+          <TextInput
+            style={styles.inputField}
+            placeholder="Título"
+            value={titulo}
+            onChangeText={setTitulo}
+          />
+        </View>
+
+        <View style={styles.infoRow}>
+          <Text style={styles.label}>Autor</Text>
+          <TextInput
+            style={styles.inputField}
+            placeholder="Autor"
+            value={author}
+            onChangeText={setAuthor}
+          />
+        </View>
+
+        <View style={styles.infoRow}>
+          <Text style={styles.label}>Género</Text>
+          <TextInput
+            style={styles.inputField}
+            placeholder="Género"
+            value={genre}
+            onChangeText={setGenre}
+          />
+        </View>
+
+        <View style={styles.infoRow}>
+          <Text style={styles.label}>Editorial</Text>
+          <TextInput
+            style={styles.inputField}
+            placeholder="Editorial"
+            value={editorial}
+            onChangeText={setEditorial}
+          />
+        </View>
+
+        <View style={styles.infoRow}>
+          <Text style={styles.label}>Lenguaje</Text>
+          <TextInput
+            style={styles.inputField}
+            placeholder="Lenguaje"
+            value={language}
+            onChangeText={setLanguage}
+          />
+        </View>
+
+        <View style={styles.infoRow}>
+          <Text style={styles.label}>Fecha de publicación</Text>
+          <TextInput
+            style={styles.inputField}
+            placeholder="YYYY-MM-DD"
+            value={publicationDate}
+            onChangeText={setPublicationDate}
+          />
+        </View>
+
+        <View style={styles.ratingContainer}>
+          <Text style={styles.label}>Puntuación</Text>
+          <View style={styles.stars}>
+            {[1, 2, 3, 4, 5].map((star) => (
+              <TouchableOpacity 
+                key={star}
+                onPress={() => setRating(star)}
+              >
+                <Text style={styles.star}>
+                  {star <= rating ? '★' : '☆'}
+                </Text>
+              </TouchableOpacity>
+            ))}
           </View>
         </View>
 
-        {/* Detalles del libro */}
-        <View style={styles.details}>
-          <View style={styles.detailRow}>
-            <TextInput style={styles.detailLabel}>Genero del libro</TextInput>
-            <Text style={styles.detailLabel}>Editorial</Text>
-          </View>
-          <View style={styles.detailRow}>
-            <Text style={styles.detailLabel}>Lenguaje</Text>
-            <Text style={styles.detailLabel}>Fecha de Publicación</Text>
-          </View>
-          <TextInput style={styles.detailLabel}>Autor</TextInput>
-        </View>
-
-        {/* Descripción */}
         <View style={styles.descriptionContainer}>
-          <TextInput style={styles.descriptionLabel}>Description</TextInput>
-          <Text style={styles.descriptionPlaceholder}>
-            DESCRIPCION DEL LIBRO NO MAYOR A 500 CARACTERES
-          </Text>
+          <Text style={styles.descriptionLabel}>Descripción</Text>
+          <TextInput
+            style={[styles.inputField, styles.descriptionInput]}
+            multiline
+            numberOfLines={4}
+            placeholder="Descripción del libro"
+            value={description}
+            onChangeText={setDescription}
+          />
         </View>
       </View>
 
@@ -221,7 +287,8 @@ const router = useRouter();
           </View>
         </View>
       </Modal>
-    </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -229,7 +296,10 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#B8F3E8',
+  },
+  scrollContent: {
     paddingTop: 50,
+    paddingBottom: 40,
   },
   header: {
     alignItems: 'center',
@@ -299,8 +369,23 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
   },
+  inputField: {
+    flex: 1,
+    height: 40,
+    borderColor: '#ccc',
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    marginLeft: 10,
+    backgroundColor: '#f9f9f9',
+  },
+  descriptionInput: {
+    height: 100,
+    textAlignVertical: 'top',
+  },
   ratingContainer: {
     alignItems: 'flex-end',
+    marginTop: 6,
   },
   stars: {
     flexDirection: 'row',

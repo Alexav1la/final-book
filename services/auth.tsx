@@ -13,7 +13,6 @@ export interface RegisterRequest {
 }
 
 export interface AuthResponse {
-  data: any;
   user: User;
   tokens: {
     accessToken: string;

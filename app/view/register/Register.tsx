@@ -8,9 +8,9 @@ import {
 import { LinearGradient } from "expo-linear-gradient";
 import { Image } from "expo-image";
 import { Link, Href } from "expo-router";
-import Viewmodel from "./viemodel";
+import useViewmodel from "./_viemodel";
 import { CustomTextInput } from "@/components/customTextInpunt";
-import { RoundedButton } from "./roundedButton";
+import { RoundedButton } from "./_roundedButton";
 
 export default function Register() {
   const {
@@ -22,7 +22,9 @@ export default function Register() {
     confirmPassword,
     onChange,
     register,
-  } = Viewmodel();
+    loading,
+    error,
+  } = useViewmodel();
   return (
     <LinearGradient
       colors={["#92e2dbff", "#FFECEC"]}
@@ -40,19 +42,19 @@ export default function Register() {
         </View>
         <Text style={styles.Parrafo}>
           {" "}
-          Hola tu Booker! Si es tu primera vez usando Bookstagram, registrate
-          justo debajo en menos de 1 minuto 🧑🏻‍🏫📗📕
+          Hola Booker! Si es tu primera vez usando Bookstagram, registrate justo
+          debajo en menos de 1 minuto 🧑🏻‍🏫📗📕
         </Text>
         <View style={styles.Formcontainer}>
           <Text style={styles.Name}> Nombre</Text>
           <CustomTextInput
             placeholder=" Nombre"
             keyboardType="default"
-            property="lastname"
+            property="name"
             onChangeText={onChange}
             value={name}
           />
-          <Text style={styles.Surname}> Apodo</Text>
+          <Text style={styles.Surname}> Apellido</Text>
           <CustomTextInput
             placeholder=" Apodo"
             keyboardType="default"
@@ -63,8 +65,8 @@ export default function Register() {
           <Text style={styles.email}> Email</Text>
           <CustomTextInput
             placeholder=" Ingrese su correo"
-            keyboardType="default"
-            property="lastname"
+            keyboardType="email-address"
+            property="email"
             onChangeText={onChange}
             value={email}
           />
@@ -72,7 +74,7 @@ export default function Register() {
           <CustomTextInput
             placeholder=" Ingrese su contraseña"
             keyboardType="default"
-            property="lastname"
+            property="password"
             onChangeText={onChange}
             value={password}
           />
@@ -80,28 +82,34 @@ export default function Register() {
           <CustomTextInput
             placeholder=" Ingresela nuevamente"
             keyboardType="default"
-            property="lastname"
+            property="confirmPassword"
             onChangeText={onChange}
             value={confirmPassword}
           />
           <Text style={styles.postalcode}> Codigo Postal</Text>
           <CustomTextInput
             placeholder=" Ingrese su codigo postal"
-            keyboardType="default"
-            property="lastname"
+            keyboardType="numeric"
+            property="postalcode"
             onChangeText={onChange}
             value={postalcode}
           />
-          <TouchableOpacity style={styles.inicio}>
-          <RoundedButton text="CONFIRMAR" onPress={() => register()} />
+          {error && (
+            <Text style={styles.errorText}>{error}</Text>
+          )}
+          <TouchableOpacity style={styles.inicio} disabled={loading}>
+            <RoundedButton
+              text={loading ? "REGISTRANDO..." : "CONFIRMAR"}
+              onPress={() => register()}
+            />
           </TouchableOpacity>
           <View style={styles.footer}>
-          <Text>Esta registrado ?</Text>
-          <TouchableOpacity style={styles.loguear}>
-          <Link href={`login` as Href} style={styles.login}>
-          <Text> Login</Text>
-          </Link>
-          </TouchableOpacity>
+            <Text>Esta registrado ?</Text>
+            <TouchableOpacity style={styles.loguear}>
+              <Link href={`/login` as Href} style={styles.login}>
+                <Text> Login</Text>
+              </Link>
+            </TouchableOpacity>
           </View>
         </View>
       </ScrollView>
@@ -192,5 +200,11 @@ const styles = StyleSheet.create({
   },
   login: {
     alignSelf: "center",
+  },
+  errorText: {
+    color: "#D32F2F",
+    fontSize: 13,
+    textAlign: "center",
+    marginTop: 5,
   },
 });

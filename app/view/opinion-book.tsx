@@ -1,5 +1,5 @@
 // screens/BookOpinions.tsx
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   View,
   Text,
@@ -8,10 +8,15 @@ import {
   TouchableOpacity,
   TextInput,
   StatusBar,
+  Alert,
+  ActivityIndicator,
 } from "react-native";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import Navbar from "@/components/navbar";
+import { opinionService, Opinion } from "@/services/opinionService";
+import { useApi } from "@/Hook/Useapi";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 interface Review {
   id: string;
@@ -25,33 +30,115 @@ interface Review {
 
 export default function BookOpinions() {
   const [comment, setComment] = useState("");
+  const [rating, setRating] = useState(0);
   const [activeTab, setActiveTab] = useState("Opiniones");
+  const [reviews, setReviews] = useState<Review[]>([]);
+  const [userId, setUserId] = useState<number | null>(null);
+  const [bookId] = useState<number>(1); // Obtener del contexto/params
+  const [loading, setLoading] = useState(false);
 
-  const reviews: Review[] = [
-    {
-      id: "1",
-      userName: "Adriana Lopez",
-      userAvatar: "https://i.pravatar.cc/150?img=45",
-      userLevel: "Medium Booker✓",
-      rating: 4,
-      comment: '"Me encantó, me hizo llorar!....."',
-      date: "Dec 12th",
+  // Hook para crear opinión
+  const createOpinionMutation = useApi(opinionService.createOpinion, {
+    onSuccess: (data) => {
+      Alert.alert("Éxito", "Tu opinión ha sido publicada");
+      setComment("");
+      setRating(0);
+      fetchOpinions();
     },
-  ];
+    onError: (error) => {
+      console.error("Error al crear opinión:", error);
+      Alert.alert("Error", "No se pudo publicar la opinión");
+    },
+  });
 
-  const renderStars = (rating: number) => {
+  // Obtener opiniones del libro
+  const fetchOpinions = async () => {
+    try {
+      setLoading(true);
+      const opiniones = await opinionService.getOpinionesByLibro(bookId);
+      // Mapear opiniones a Review
+      const mappedReviews = opiniones.map((op) => ({
+        id: op.id_opinion.toString(),
+        userName: "Usuario " + op.id_usuario,
+        userAvatar: `https://i.pravatar.cc/150?img=${op.id_usuario}`,
+        userLevel: "Booker✓",
+        rating: op.puntuacion,
+        comment: op.comentario || op.texto,
+        date: new Date(op.fecha_creacion || op.fecha).toLocaleDateString(),
+      }));
+      setReviews(mappedReviews);
+    } catch (error) {
+      console.error("Error cargando opiniones:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Obtener ID del usuario del AsyncStorage
+  const getUserId = async () => {
+    try {
+      const id = await AsyncStorage.getItem("userId");
+      if (id) {
+        setUserId(parseInt(id, 10));
+      }
+    } catch (error) {
+      console.error("Error obteniendo userId:", error);
+    }
+  };
+
+  // Efecto inicial
+  useEffect(() => {
+    getUserId();
+    fetchOpinions();
+  }, []);
+
+  // Manejar envío de opinión
+  const handleSubmitOpinion = async () => {
+    if (!userId) {
+      Alert.alert("Error", "Debes estar autenticado");
+      return;
+    }
+
+    if (rating === 0) {
+      Alert.alert("Error", "Selecciona una puntuación");
+      return;
+    }
+
+    if (!comment.trim()) {
+      Alert.alert("Error", "Escribe un comentario");
+      return;
+    }
+
+    try {
+      await createOpinionMutation.execute({
+        id_usuario: userId,
+        id_libro: bookId,
+        puntuacion: rating,
+        comentario: comment.trim(),
+      });
+    } catch (error) {
+      console.error("Error:", error);
+    }
+  };
+
+  const renderStars = (rating: number, interactive = false, onPress?: (r: number) => void) => {
     return (
       <View style={styles.starsContainer}>
         {[1, 2, 3, 4, 5].map((star) => (
-          <View
+          <TouchableOpacity
             key={star}
-            style={[
-              styles.starCircle,
-              star <= rating && styles.starCircleActive,
-            ]}
+            onPress={() => interactive && onPress?.(star)}
+            disabled={!interactive}
           >
-            <Text style={styles.starText}>⭐</Text>
-          </View>
+            <View
+              style={[
+                styles.starCircle,
+                star <= rating && styles.starCircleActive,
+              ]}
+            >
+              <Text style={styles.starText}>⭐</Text>
+            </View>
+          </TouchableOpacity>
         ))}
       </View>
     );
@@ -129,48 +216,89 @@ export default function BookOpinions() {
           </Text>
         </View>
         <View style={styles.reviewsSection}>
-          {reviews.map((review) => (
-            <View key={review.id} style={styles.reviewCard}>
-              <View style={styles.reviewHeader}>
-                <Image
-                  style={styles.reviewAvatar}
-                  source={{ uri: review.userAvatar }}
-                />
-                <View style={styles.reviewUserInfo}>
-                  <Text style={styles.reviewUserName}>{review.userName}</Text>
-                  <Text style={styles.reviewUserLevel}>{review.userLevel}</Text>
-                  <View style={styles.reviewStars}>
-                    {[1, 2, 3, 4, 5].map((star) => (
-                      <View
-                        key={star}
-                        style={[
-                          styles.reviewStarCircle,
-                          star <= review.rating &&
-                            styles.reviewStarCircleActive,
-                        ]}
-                      />
-                    ))}
-                  </View>
-                </View>
-                <Text style={styles.reviewDate}>{review.date}</Text>
-              </View>
-              <Text style={styles.reviewComment}>{review.comment}</Text>
-            </View>
-          ))}
+          {/* FORMULARIO PARA AGREGAR OPINIÓN */}
           <View style={styles.addCommentSection}>
-            <Text style={styles.addCommentLabel}>Ingresar un comentario</Text>
+            <Text style={styles.addCommentLabel}>Agregar mi opinión</Text>
+            
+            {/* Selector de puntuación */}
+            <View style={styles.ratingContainer}>
+              <Text style={styles.ratingLabel}>Puntuación:</Text>
+              {renderStars(rating, true, setRating)}
+              {rating > 0 && <Text style={styles.ratingText}>{rating} / 5</Text>}
+            </View>
+
+            {/* Input de comentario */}
             <TextInput
               style={styles.commentInput}
-              placeholder="Escribe tu opinión..."
+              placeholder="Escribe tu opinión sobre el libro..."
               placeholderTextColor="#999"
               value={comment}
               onChangeText={setComment}
               multiline
+              editable={!createOpinionMutation.loading}
             />
-            <TouchableOpacity style={styles.submitButton}>
-              <Text style={styles.submitButtonText}>Submit</Text>
+
+            {/* Botón de envío */}
+            <TouchableOpacity
+              style={[
+                styles.submitButton,
+                (createOpinionMutation.loading || rating === 0) &&
+                  styles.submitButtonDisabled,
+              ]}
+              onPress={handleSubmitOpinion}
+              disabled={createOpinionMutation.loading || rating === 0}
+            >
+              {createOpinionMutation.loading ? (
+                <ActivityIndicator color="#FFF" />
+              ) : (
+                <Text style={styles.submitButtonText}>Publicar opinión</Text>
+              )}
             </TouchableOpacity>
           </View>
+
+          {/* LISTA DE OPINIONES */}
+          <Text style={styles.opinionsTitle}>
+            Opiniones ({reviews.length})
+          </Text>
+
+          {loading ? (
+            <ActivityIndicator size="large" color="#000" style={{ marginTop: 20 }} />
+          ) : reviews.length === 0 ? (
+            <Text style={styles.noOpinionsText}>
+              No hay opiniones aún. ¡Sé el primero en opinar!
+            </Text>
+          ) : (
+            reviews.map((review) => (
+              <View key={review.id} style={styles.reviewCard}>
+                <View style={styles.reviewHeader}>
+                  <Image
+                    style={styles.reviewAvatar}
+                    source={{ uri: review.userAvatar }}
+                  />
+                  <View style={styles.reviewUserInfo}>
+                    <Text style={styles.reviewUserName}>{review.userName}</Text>
+                    <Text style={styles.reviewUserLevel}>
+                      {review.userLevel}
+                    </Text>
+                    <View style={styles.reviewStars}>
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <View
+                          key={star}
+                          style={[
+                            styles.reviewStarCircle,
+                            star <= review.rating &&
+                              styles.reviewStarCircleActive,
+                          ]}
+                        />
+                      ))}
+                    </View>
+                  </View>
+                  <Text style={styles.reviewDate}>{review.date}</Text>
+                </View>
+                <Text style={styles.reviewComment}>{review.comment}</Text>
+              </View>
+            ))
+          )}
         </View>
       </ScrollView>
     </LinearGradient>
@@ -409,11 +537,49 @@ const styles = StyleSheet.create({
   },
   addCommentSection: {
     marginTop: 20,
+    backgroundColor: "#FFF",
+    padding: 15,
+    borderRadius: 15,
+    marginBottom: 20,
+  },
+  ratingContainer: {
+    marginBottom: 15,
+    paddingBottom: 15,
+    borderBottomWidth: 1,
+    borderBottomColor: "#EEE",
+  },
+  ratingLabel: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#000",
+    marginBottom: 8,
+  },
+  ratingText: {
+    fontSize: 14,
+    fontWeight: "bold",
+    color: "#FFD700",
+    marginTop: 8,
+    textAlign: "center",
   },
   addCommentLabel: {
     fontSize: 14,
     color: "#666",
     marginBottom: 10,
+    fontWeight: "600",
+  },
+  opinionsTitle: {
+    fontSize: 16,
+    fontWeight: "bold",
+    color: "#000",
+    marginBottom: 15,
+    marginTop: 20,
+  },
+  noOpinionsText: {
+    fontSize: 14,
+    color: "#999",
+    textAlign: "center",
+    marginVertical: 20,
+    fontStyle: "italic",
   },
   commentInput: {
     backgroundColor: "#FFF",
@@ -431,6 +597,10 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderRadius: 25,
     alignItems: "center",
+  },
+  submitButtonDisabled: {
+    backgroundColor: "#CCC",
+    opacity: 0.6,
   },
   submitButtonText: {
     color: "#FFF",

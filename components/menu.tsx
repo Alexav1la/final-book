@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   View,
   Text,
@@ -9,16 +9,50 @@ import {
   StatusBar,
 } from "react-native";
 import { Image } from "expo-image";
-import { Link, Href } from "expo-router";
+import { Link, Href, useRouter } from "expo-router";
+import { authService } from "@/services/authService";
 
 export default function Menu() {
   const [visible, setVisible] = useState(false);
+  const [username, setUsername] = useState<string | null>(null);
+  const [userEmail, setUserEmail] = useState<string | null>(null);
+  const router = useRouter();
+
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        const user = await authService.getCurrentUser();
+        if (mounted && user) {
+          setUsername(user.username ?? user.name ?? null);
+          setUserEmail(user.email ?? null);
+        }
+      } catch (error) {
+        console.warn("No se pudo obtener el usuario en Menu", error);
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const handleLogout = async () => {
+    try {
+      await authService.logout();
+    } catch (error) {
+      console.warn("Error en logout", error);
+    } finally {
+      setVisible(false);
+      router.replace("/view/Login/login" as Href);
+    }
+  };
+
   const menuItems = [
-    { id: "1", title: "Notificacion", href: `index` as Href },
-    { id: "2", title: "Tu progreso", href: `index` as Href },
-    { id: "3", title: "Nuevo libro", href: `add-book` as Href },
-    { id: "4", title: "Libros favoritos", href: `login` as Href },
-    { id: "5", title: "Configuración", href: `index` as Href },
+    { id: "1", title: "Notificacion", href: "/view/messaging" as Href },
+    { id: "2", title: "Tu progreso", href: "/view/profile-booker" as Href },
+    { id: "3", title: "Nuevo libro", href: "/view/add-book" as Href },
+    { id: "4", title: "Libros favoritos", href: "/view/profile-booker" as Href },
+    { id: "5", title: "Configuración", href: "/view/profile-booker" as Href },
   ];
   return (
     <>
@@ -50,18 +84,15 @@ export default function Menu() {
               >
                 <Text style={styles.closeText}>✕</Text>
               </TouchableOpacity>
-
-              <Image
-                style={styles.logo}
-                source={require("../assets/images/Logo.png")}
-              />
               <View style={styles.userSection}>
                 <Image
                   style={styles.avatar}
                   source={require("../assets/images/Captura de pantalla 2025-11-19 a la(s) 5.05.03 p.m. 1.png")}
                 />
-                <Text style={styles.userName}>Juan Pérez</Text>
-                <Text style={styles.userEmail}>@juan_23</Text>
+                <Text style={styles.userName}>{username ?? "Invitado"}</Text>
+                {userEmail ? (
+                  <Text style={styles.userEmail}>{userEmail}</Text>
+                ) : null}
               </View>
             </View>
             <ScrollView style={styles.menuList}>
@@ -78,19 +109,12 @@ export default function Menu() {
                   </TouchableOpacity>
                 </Link>
               ))}
-              <Link 
-               href={`login` as Href}
-               style={styles.logoutButton}
-               >
               <TouchableOpacity
-                
-                onPress={() => {
-                  setVisible(false);
-                }}
+                style={styles.logoutButton}
+                onPress={handleLogout}
               >
                 <Text style={styles.logoutText}>Cerrar Sesión</Text>
               </TouchableOpacity>
-              </Link>
 
             </ScrollView>
           </View>

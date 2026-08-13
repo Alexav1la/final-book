@@ -1,40 +1,35 @@
-import {
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Text, StyleSheet, TouchableOpacity, View } from "react-native";
 import { Link, Href, useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { Image } from "expo-image";
-import useViewModel from "./Viewmodel"
+import useViewModel from "./_Viewmodel";
 import { CustomTextInput } from "@/components/customTextInpunt";
-import { RoundedButton } from "../register/roundedButton";
-import { useApi } from '@/Hook/Useapi';
-import { authService } from '@/services/authService';
-
+import { RoundedButton } from "../register/_roundedButton";
+import { useApi } from "@/Hook/Useapi";
+import { authService } from "@/services/authService";
 
 export default function Login() {
   const router = useRouter();
   const { email, password, onChange } = useViewModel();
-  
+
   const loginMutation = useApi(authService.login, {
     onSuccess: (data) => {
-      console.log('Login exitoso:', data.user);
-      router.replace('/'); // Redirigir al inicio
+      console.log("Login exitoso:", data.user);
+      router.replace("/view" as Href);
     },
     onError: (error) => {
-      console.error('Error en login:', error);
-      // Mostrar alerta al usuario
+      console.error("Error en login:", error);
     },
   });
-   const handleLogin = async () => {
+
+  const handleLogin = async () => {
     try {
       await loginMutation.execute({ email, password });
-    } catch (error) {
+    } catch {
       // Error ya manejado en onError
     }
   };
+
   return (
     <View style={styles.root}>
       <LinearGradient
@@ -50,39 +45,50 @@ export default function Login() {
           source={require("@/assets/images/Logo.png")}
         />
         <View style={styles.Formcontainer}>
-          <Text style={styles.email}> Email</Text>
+          <Text style={styles.email}>Email</Text>
           <CustomTextInput
-                                   placeholder='Correo Electrónico'
-                                   keyboardType='email-address'
-                                   property='email'
-                                   onChangeText={onChange}
-                                   value={email}
-                                 />
-
-          <Text> Password</Text>
-            <CustomTextInput
-                                  placeholder='Contraseña'
-                                   keyboardType='default'
-                                   property='password'
-                                   onChangeText={onChange}
-                                   value={password}
-                                   secureTextEntry={true}        
+            placeholder="Correo Electrónico"
+            keyboardType="email-address"
+            property="email"
+            onChangeText={onChange}
+            value={email}
           />
-          <TouchableOpacity style={styles.inicio}  onPress={handleLogin}
-      disabled={loginMutation.loading}>
-            <RoundedButton text= {loginMutation.loading ? 'Cargando...' : 'Iniciar sesión'} onPress={handleLogin} />
+
+          <Text>Password</Text>
+          <CustomTextInput
+            placeholder="Contraseña"
+            keyboardType="default"
+            property="password"
+            onChangeText={onChange}
+            value={password}
+            secureTextEntry={true}
+          />
+
+          <TouchableOpacity
+            style={styles.inicio}
+            onPress={handleLogin}
+            disabled={loginMutation.loading}
+          >
+            <RoundedButton
+              text={loginMutation.loading ? "Cargando..." : "Iniciar sesión"}
+              onPress={handleLogin}
+            />
           </TouchableOpacity>
-          <Text style={styles.or}> or</Text>
+
+          <Text style={styles.or}>or</Text>
+
           <TouchableOpacity style={styles.google}>
-            <Text style={styles.signGoogle}> Iniciar con Google</Text>
+            <Text style={styles.signGoogle}>Iniciar con Google</Text>
           </TouchableOpacity>
+
           <TouchableOpacity style={styles.Apple}>
-            <Text style={styles.signApple}> Continuar con Apple</Text>
+            <Text style={styles.signApple}>Continuar con Apple</Text>
           </TouchableOpacity>
+
           <View style={styles.footerLinks}>
             <TouchableOpacity>
-              <Link href={`view/register/Register` as Href}>
-                <Text style={styles.linkText}>Forgot password?</Text>
+              <Link href={`/view/register/Register` as Href}>
+                <Text style={styles.linkText}>No estas registrado? ¡REGISTRATE!</Text>
               </Link>
             </TouchableOpacity>
           </View>
@@ -127,7 +133,7 @@ const styles = StyleSheet.create({
     borderRadius: 9,
   },
   inicio: {
-    backgroundColor: " rgba(0, 0, 0, 1)",
+    backgroundColor: "rgba(0, 0, 0, 1)",
     padding: 10,
     width: 125,
     borderRadius: 9,
@@ -225,4 +231,5 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     zIndex: 1,
   },
+
 });

@@ -2,10 +2,11 @@ import { View, TextInput, StyleSheet } from "react-native";
 import { Image } from "expo-image";
 import { Link, Href} from "expo-router";
 import Menu from "./menu";
+
 export default function Navbar() {
   return (
     <View style={styles.header}>
-      <Link href={"/"}>
+      <Link href={'/'}>
         <Image
           style={styles.logo}
           source={require("../assets/images/Logo.png")}
@@ -43,6 +44,12 @@ const styles = StyleSheet.create({
     borderColor: "#000000ff",
     borderWidth: 1,
     borderRadius: 16,
+  },
+  username: {
+    alignSelf: 'center',
+    marginLeft: 8,
+    fontSize: 14,
+    color: '#333',
   },
   send: {
     width: 30,

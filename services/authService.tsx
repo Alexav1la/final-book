@@ -6,7 +6,7 @@ export const authService = {
   async login(credentials: LoginRequest): Promise<AuthResponse> {
     const response = await api.post<AuthResponse>('/auth/login', credentials);
     
-    // Guardar los  tokens
+    // Guardar los tokens
     await AsyncStorage.multiSet([
       ['access_token', response.data.tokens.accessToken],
       ['refresh_token', response.data.tokens.refreshToken],
@@ -47,7 +47,11 @@ export const authService = {
   },
 
   async updateProfile(data: Partial<User>) {
-    const response = await api.put<User>('/users/profile', data);
+    const userStr = await AsyncStorage.getItem('user');
+    const user = userStr ? JSON.parse(userStr) : null;
+    if (!user || !user.id) throw new Error('User not found');
+    
+    const response = await api.put<User>(`/api/usuarios/${user.id}`, data);
     
     // Actualizar en AsyncStorage
     await AsyncStorage.setItem('user', JSON.stringify(response.data));
@@ -55,3 +59,4 @@ export const authService = {
     return response.data;
   },
 };
+
